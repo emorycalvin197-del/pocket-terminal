@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b0c0e" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Pocket Terminal v3.0 — ꧁༒Carl༒꧂</title>
+  <style>
+    :root {
+      --bg: #0b0c0e;
+      --panel: #14161a;
+      --panel-2: #1a1d23;
+      --border: #262930;
+      --gold: #f5c542;
+      --gold-dim: rgba(245, 197, 66, 0.14);
+      --green: #4ade80;
+      --blue: #60a5fa;
+      --red: #f87171;
+      --text: #e6e8ec;
+      --muted: #8b92a1;
+      --font: "Cascadia Code", "Fira Code", Consolas, "Courier New", monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Portrait Rotation Notice */
+    #rotate-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      background: radial-gradient(circle at center, #1b1708 0%, #0b0c0e 70%);
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      gap: 12px;
+    }
+    .rotate-icon { font-size: 3rem; color: var(--gold); animation: tilt 1.8s ease-in-out infinite; }
+    @keyframes tilt { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(90deg); } }
+    #rotate-overlay h2 { color: var(--gold); font-size: 1.15rem; }
+    #rotate-overlay p { color: var(--muted); font-size: 0.85rem; max-width: 280px; line-height: 1.45; }
+    .skip-rotate {
+      background: transparent; border: 1px solid var(--border); color: var(--muted);
+      font-family: var(--font); font-size: 0.72rem; padding: 6px 12px; border-radius: 6px; cursor: pointer;
+    }
+    @media (orientation: portrait) and (max-width: 700px) {
+      body:not(.allow-portrait) #rotate-overlay { display: flex; }
+    }
+
+    /* Top Bar */
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 5px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 36px;
+    }
+    .brand { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 0.8rem; color: var(--gold); white-space: nowrap; }
+    .badge { font-size: 0.6rem; background: var(--gold-dim); color: var(--gold); border: 1px solid rgba(245,197,66,0.35); padding: 1px 5px; border-radius: 999px; }
+    .mission-inline { flex: 1; font-size: 0.73rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+    .mission-inline strong { color: var(--gold); }
+    .stats { display: flex; align-items: center; gap: 5px; font-size: 0.7rem; color: var(--muted); white-space: nowrap; }
+    .stats b { color: var(--green); }
+    .top-btn {
+      background: var(--gold-dim); border: 1px solid rgba(245,197,66,0.4); color: var(--gold);
+      font-family: var(--font); font-size: 0.64rem; padding: 2px 6px; border-radius: 5px; cursor: pointer;
+    }
+    .top-btn.alt { background: var(--panel-2); border-color: var(--border); color: var(--text); }
+    .top-btn:active { background: var(--gold); color: #000; }
+
+    /* Split Landscape Workspace */
+    .workspace { flex: 1; display: flex; min-height: 0; }
+    .term-pane { flex: 3; display: flex; flex-direction: column; min-width: 0; border-right: 1px solid var(--border); }
+    #terminal { flex: 1; overflow-y: auto; padding: 9px 12px; font-size: 0.78rem; line-height: 1.45; word-break: break-word; }
+    .line { margin-bottom: 3px; white-space: pre-wrap; }
+    .prompt-user { color: var(--gold); font-weight: 700; }
+    .prompt-path { color: var(--blue); font-weight: 700; }
+    .out-muted { color: var(--muted); }
+    .out-green { color: var(--green); }
+    .out-red { color: var(--red); }
+    .out-gold { color: var(--gold); font-weight: 700; }
+    .out-blue { color: var(--blue); }
+
+    form#input-row { display: flex; align-items: center; background: #0f1115; border-top: 1px solid var(--border); padding: 6px 10px; gap: 6px; }
+    #prompt-label { font-size: 0.75rem; white-space: nowrap; }
+    #cmd-input { flex: 1; background: transparent; border: none; outline: none; color: var(--text); font-family: var(--font); font-size: 0.82rem; caret-color: var(--gold); min-width: 50px; }
+    #run-btn { background: var(--gold); color: #0b0c0e; border: none; border-radius: 6px; padding: 5px 11px; font-family: var(--font); font-weight: 700; font-size: 0.72rem; cursor: pointer; }
+
+    /* Right Command Pad (25%) */
+    .cmd-rail { flex: 1; min-width: 148px; max-width: 225px; background: var(--panel); display: flex; flex-direction: column; padding: 7px; gap: 5px; overflow-y: auto; }
+    .rail-title { font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); padding-bottom: 2px; border-bottom: 1px solid var(--border); }
+    .pad-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+    .qbtn {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 5px;
+      padding: 6px 3px; font-family: var(--font); font-size: 0.66rem; cursor: pointer; text-align: center; white-space: nowrap;
+    }
+    .qbtn:active { background: var(--gold); color: #000; border-color: var(--gold); }
+    .qbtn.gold { color: var(--gold); border-color: rgba(245,197,66,0.3); }
+    .rail-footer { margin-top: auto; text-align: center; font-size: 0.58rem; color: var(--muted); padding-top: 5px; border-top: 1px solid var(--border); }
+
+    /* Modal System */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 500;
+      background: rgba(0,0,0,0.78); align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--panel); border: 1px solid var(--gold); border-radius: 10px;
+      width: 100%; max-width: 480px; max-height: 90dvh; overflow-y: auto; padding: 14px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+    .modal-head h3 { color: var(--gold); font-size: 0.9rem; }
+    .modal-close { background: transparent; border: 1px solid var(--border); color: var(--muted); border-radius: 5px; padding: 2px 8px; cursor: pointer; font-family: var(--font); }
+    .manual-item { background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; font-size: 0.72rem; }
+    .manual-item strong { color: var(--gold); }
+    .manual-item.locked { opacity: 0.45; }
+    canvas#flex-canvas { width: 100%; border-radius: 8px; border: 1px solid var(--border); background: #0b0c0e; }
+    .code-area {
+      width: 100%; background: #0b0c0e; color: var(--green); border: 1px solid var(--border);
+      border-radius: 6px; padding: 7px; font-family: var(--font); font-size: 0.7rem; resize: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Rotate Overlay -->
+  <div id="rotate-overlay">
+    <div class="rotate-icon">📱</div>
+    <h2>Rotate Your Phone</h2>
+    <p>Pocket Terminal is built for <strong>landscape (tilted)</strong> mode for the best terminal screen and command pad.</p>
+    <button class="skip-rotate" id="skip-rotate-btn" type="button">Continue upright anyway</button>
+  </div>
+
+  <!-- Top Bar -->
+  <header>
+    <div class="brand">&gt;_ Pocket Terminal <span class="badge">v3.0</span></div>
+    <div class="mission-inline" id="mission-bar">
+      <strong id="m-title">M1:</strong> <span id="m-desc">Loading...</span>
+    </div>
+    <div class="stats">
+      <span>L<b id="lvl-num">1</b>/7</span>
+      <span>XP <b id="xp-num">0</b></span>
+      <span>⏱<b id="timer-num">0s</b></span>
+      <button class="top-btn alt" id="manual-btn" type="button">Manual</button>
+      <button class="top-btn alt" id="sprint-btn" type="button">⚡Sprint</button>
+      <button class="top-btn alt" id="share-btn" type="button">Flex</button>
+      <button class="top-btn" id="bgm-btn" type="button" aria-pressed="false">♪</button>
+      <button class="top-btn" id="hint-btn" type="button">Hint</button>
+      <button class="top-btn alt" id="roast-btn" type="button" aria-pressed="true">😂 Roast: ON</button>
+    </div>
+  </header>
+
+  <!-- Split Landscape Workspace -->
+  <div class="workspace">
+    <section class="term-pane">
+      <main id="terminal" aria-live="polite"></main>
+      <form id="input-row" autocomplete="off">
+        <span id="prompt-label"></span>
+        <input id="cmd-input" type="text" placeholder="type a command or pipe with | ..." autocapitalize="none" spellcheck="false" autofocus />
+        <button id="run-btn" type="submit">RUN</button>
+      </form>
+    </section>
+
+    <aside class="cmd-rail" aria-label="Command pad">
+      <div class="rail-title">Navigation</div>
+      <div class="pad-grid">
+        <button class="qbtn" data-cmd="ls">ls</button>
+        <button class="qbtn" data-cmd="ls -la">ls -la</button>
+        <button class="qbtn" data-cmd="pwd">pwd</button>
+        <button class="qbtn" data-cmd="cd ">cd</button>
+        <button class="qbtn" data-cmd="cd ..">cd ..</button>
+        <button class="qbtn" data-cmd="cat ">cat</button>
+      </div>
+
+      <div class="rail-title">Search &amp; Pipes</div>
+      <div class="pad-grid">
+        <button class="qbtn" data-cmd="grep ">grep</button>
+        <button class="qbtn" data-cmd="egrep ">egrep</button>
+        <button class="qbtn" data-cmd="find ">find</button>
+        <button class="qbtn" data-cmd="head ">head</button>
+        <button class="qbtn" data-cmd="tail ">tail</button>
+        <button class="qbtn gold" data-cmd=" | ">| pipe</button>
+      </div>
+
+      <div class="rail-title">File Ops</div>
+      <div class="pad-grid">
+        <button class="qbtn" data-cmd="mkdir ">mkdir</button>
+        <button class="qbtn" data-cmd="touch ">touch</button>
+        <button class="qbtn" data-cmd="cp ">cp</button>
+        <button class="qbtn" data-cmd="mv ">mv</button>
+        <button class="qbtn" data-cmd="rm ">rm</button>
+        <button class="qbtn" data-cmd="wc -l ">wc -l</button>
+      </div>
+
+      <div class="rail-title">System &amp; Exec</div>
+      <div class="pad-grid">
+        <button class="qbtn gold" data-cmd="chmod +x ">chmod</button>
+        <button class="qbtn gold" data-cmd="./">./run</button>
+        <button class="qbtn" data-cmd="man ">man</button>
+        <button class="qbtn" data-cmd="whoami">whoami</button>
+        <button class="qbtn" data-cmd="history">history</button>
+        <button class="qbtn" data-cmd="clear">clear</button>
+      </div>
+
+      <div class="rail-footer">
+        <strong>꧁༒Carl༒꧂</strong><br>
+        <button class="top-btn alt" id="code-btn" type="button" style="margin-top:3px;">Challenge Code</button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Field Manual Modal -->
+  <div class="modal-backdrop" id="manual-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Field Manual (Unlocked Commands)</h3>
+        <button class="modal-close" data-close="manual-modal">✕</button>
+      </div>
+      <div id="manual-list" style="display:grid; gap:6px;"></div>
+    </div>
+  </div>
+
+  <!-- Flex Card Modal -->
+  <div class="modal-backdrop" id="flex-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Shareable Flex Card</h3>
+        <button class="modal-close" data-close="flex-modal">✕</button>
+      </div>
+      <canvas id="flex-canvas" width="640" height="360"></canvas>
+      <div style="display:flex; gap:8px;">
+        <button class="top-btn" id="dl-flex-btn" type="button" style="flex:1; padding:7px;">Download PNG</button>
+        <button class="top-btn alt" id="reset-save-btn" type="button" style="padding:7px;">Reset Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Challenge Code Modal -->
+  <div class="modal-backdrop" id="code-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Custom Challenge Code</h3>
+        <button class="modal-close" data-close="code-modal">✕</button>
+      </div>
+      <div style="font-size:0.72rem; color:var(--muted);">Share this code with friends or paste one below to load a custom mission:</div>
+      <textarea id="challenge-code-io" class="code-area" rows="3"></textarea>
+      <div style="display:flex; gap:8px;">
+        <button class="top-btn" id="export-code-btn" type="button" style="flex:1; padding:6px;">Export Current</button>
+        <button class="top-btn alt" id="import-code-btn" type="button" style="flex:1; padding:6px;">Load Code</button>
+      </div>
+    </div>
+  </div>
+
+  <audio id="bgm" src="assets/bgm.mp3" loop preload="none"></audio>
+
+  <script>
+    const BRAND_USER = "carl";
+    const HOST = "pocket";
+    const SAVE_KEY = "pocket_terminal_v3_save";
+
+    // Tactile Web Audio SFX (zero external files)
+    let audioCtx = null;
+    function beep(freq = 520, dur = 0.04, type = "sine", vol = 0.05) {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.value = vol;
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur);
+      } catch {}
+    }
+
+    const manPages = {
+      ls: "ls [-a | -la] — List files (-a shows hidden dotfiles, -l shows permissions).",
+      pwd: "pwd — Print Working Directory (full current path).",
+      cd: "cd <dir> — Change Directory. Use 'cd ..' to move up.",
+      cat: "cat <file> — Display file contents.",
+      grep: "grep <pattern> <file> — Match lines containing a word/pattern.",
+      egrep: "egrep <regex> <file> — Extended grep (supports A|B patterns).",
+      find: "find <name> — Search recursively through folders for a filename.",
+      head: "head <file> — Show the first 5 lines of a file.",
+      tail: "tail <file> — Show the last 5 lines of a file.",
+      wc: "wc -l <file> — Count lines (also works after a pipe: ... | wc -l).",
+      mkdir: "mkdir <dir> — Create a new directory.",
+      touch: "touch <file> — Create an empty file.",
+      cp: "cp <src> <dest> — Copy a file.",
+      mv: "mv <src> <dest> — Move or rename a file.",
+      rm: "rm <file> — Delete a file.",
+      chmod: "chmod +x <file> — Mark a script executable so you can run ./file.",
+      whoami: "whoami — Display current user handle.",
+      history: "history — Show commands typed in this session.",
+      clear: "clear — Clear the terminal screen.",
+      man: "man <cmd> — Show quick revision note for a command."
+    };
+
+    const baseLevels = [
+      {
+        title: "M1: Orientation",
+        desc: "Find and read the secret note inside notes/",
+        hint: "ls  →  cd notes  →  ls  →  cat welcome.txt",
+        flag: "FLAG{first_steps_in_linux}",
+        xp: 50,
+        fs: {
+          "readme.txt": "Welcome to Pocket Terminal v3!\nTip: type 'man ls' anytime to revise.",
+          "notes": { "welcome.txt": "Nice work! Flag captured:\nFLAG{first_steps_in_linux}" }
+        }
+      },
+      {
+        title: "M2: Hidden Files",
+        desc: "Reveal the hidden dotfile inside your home directory",
+        hint: "Try: ls -la   then   cat .secret",
+        flag: "FLAG{hidden_in_plain_sight}",
+        xp: 75,
+        fs: {
+          "diary.txt": "Nothing here... hidden files start with a dot (.).",
+          ".secret": "You spotted the hidden file!\nFLAG{hidden_in_plain_sight}"
+        }
+      },
+      {
+        title: "M3: Log Hunter",
+        desc: "Use egrep to isolate ALERT|CRITICAL in server.log",
+        hint: "Try: egrep ALERT|CRITICAL server.log",
+        flag: "FLAG{egrep_is_a_superpower}",
+        xp: 100,
+        fs: {
+          "server.log": Array.from({ length: 30 }, (_, i) =>
+            i === 21
+              ? "[2026-12-30 19:42:11] CRITICAL FLAG{egrep_is_a_superpower} breach logged"
+              : `[2026-12-30 19:${String(i).padStart(2, "0")}:05] INFO status=200 ok`
+          ).join("\n")
+        }
+      },
+      {
+        title: "M4: Deep Search",
+        desc: "A backup key is buried deep in folders. Use find to locate it",
+        hint: "Try: find key.txt   then cd var/backups/2026 && cat key.txt",
+        flag: "FLAG{found_in_the_maze}",
+        xp: 125,
+        fs: {
+          "var": {
+            "logs": { "old.log": "Empty archive." },
+            "backups": { "2026": { "key.txt": "Deep search successful!\nFLAG{found_in_the_maze}" } }
+          }
+        }
+      },
+      {
+        title: "M5: Lockpick",
+        desc: "vault.sh won't run. Give it execute permission and run it!",
+        hint: "Try: chmod +x vault.sh   then   ./vault.sh",
+        flag: "FLAG{root_level_mindset}",
+        xp: 150,
+        fs: { "vault.sh": "#!/bin/bash\necho 'Unlocking vault...'\necho 'FLAG{root_level_mindset}'" },
+        exec: { "vault.sh": false }
+      },
+      {
+        title: "M6: File Ops",
+        desc: "Create a folder named 'safe', copy 'token.txt' inside as 'backup.txt', then read it",
+        hint: "mkdir safe  →  cp token.txt safe/backup.txt  →  cat safe/backup.txt (or cd safe)",
+        flag: "FLAG{file_ops_master}",
+        xp: 175,
+        fs: {
+          "token.txt": "Copy me into safe/ to unlock!\nFLAG{file_ops_master}",
+          "decoy.txt": "Wrong file."
+        },
+        requireCheck: (fs) => fs.safe && typeof fs.safe["backup.txt"] === "string"
+      },
+      {
+        title: "M7: Pipes Boss",
+        desc: "Count how many ERROR lines are in sys.log using a pipe (|)",
+        hint: "Try: cat sys.log | grep ERROR | wc -l",
+        flag: "3",
+        xp: 250,
+        isPipeBoss: true,
+        fs: {
+          "sys.log": [
+            "INFO boot ok",
+            "ERROR disk timeout",
+            "INFO user login",
+            "ERROR auth failed",
+            "INFO cron job",
+            "ERROR socket reset"
+          ].join("\n")
+        }
+      }
+    ];
+
+    const sprintBank = [
+      { q: "Show hidden files including permissions?", a: ["ls -la", "ls -al"] },
+      { q: "Search 'ERROR' or 'WARN' with extended regex in app.log?", a: ["egrep ERROR|WARN app.log", "egrep 'ERROR|WARN' app.log"] },
+      { q: "Give script.sh execute permission?", a: ["chmod +x script.sh"] },
+      { q: "Print your current working directory?", a: ["pwd"] },
+      { q: "Count lines in server.log?", a: ["wc -l server.log"] }
+    ];
+
+    let state = {
+      level: 0,
+      xp: 0,
+      hintsUsed: 0,
+      unlocked: ["ls", "pwd", "cd", "cat", "man", "clear"],
+      bestSprint: 0,
+      completedAll: false,
+      elapsedSec: 0
+    };
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+      if (saved) state = { ...state, ...saved };
+    } catch {}
+
+    function saveState() {
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {}
+    }
+
+    let levels = JSON.parse(JSON.stringify(baseLevels));
+    let currentFs = {};
+    let execFlags = {};
+    let cwd = [];
+    let cmdHistory = [];
+    let sprintMode = false;
+    let sprintIdx = 0;
+    let sprintScore = 0;
+    let sprintLeft = 30;
+    let sprintInterval = null;
+
+    // Roast & Joke Engine
+    let roastMode = "savage"; // "off" | "friendly" | "savage"
+    let failStreak = 0;
+    const LAUGHS = ["😂", "🤣😂", "💀🤣", "😭😭💀", "🚨🤡😂"];
+    const ROAST_POOLS = {
+      notFound: [
+        "Bro typed a file that exists only in your dreams.",
+        "404: Your eyesight not found.",
+        "Even `ls` is embarrassed for you right now.",
+        "That file packed its bags and left the server."
+      ],
+      noDir: [
+        "Wrong folder, chief. The GPS in this terminal is judging you.",
+        "You tried to enter a dimension that doesn't exist.",
+        "Check `ls` first before going on a world tour."
+      ],
+      permDenied: [
+        "Door's locked and you didn't even bring `chmod +x`. Classic.",
+        "Vault said: 'Nice try, come back with execute rights.'",
+        "You knocked like a VIP with intern permissions."
+      ],
+      grepMiss: [
+        "Zero matches. Did you spell the pattern with your elbow?",
+        "`grep` searched the whole log and came back empty-handed.",
+        "Your regex just filed for emotional damages."
+      ],
+      pipeMiss: [
+        "Where is the `|` pipe, soldier?! You're carrying water with your hands.",
+        "Pipe Boss is still waiting for a real pipeline, not vibes."
+      ],
+      sprintFail: [
+        "Speedrun ended in 0.4 seconds. Respect the hustle.",
+        "Exam Trap 1 — Study Group Member 0.",
+        "Your keyboard hesitated and the clock laughed."
+      ],
+      generic: [
+        "Command not found. Even the shell sighed.",
+        "Bold syntax. Zero results.",
+        "Tell `carl@pocket` you need a coffee break."
+      ]
+    };
+
+    function pickRoast(category = "generic") {
+      if (roastMode === "off") return null;
+      failStreak++;
+      const pool = ROAST_POOLS[category] || ROAST_POOLS.generic;
+      const line = pool[Math.floor(Math.random() * pool.length)];
+      const laugh = LAUGHS[Math.min(failStreak - 1, LAUGHS.length - 1)];
+      if (roastMode === "friendly") {
+        return `${laugh} Easy! ${line} (Streak: ${failStreak})`;
+      }
+      return `${laugh} ${line} [fail streak: ${failStreak}]`;
+    }
+
+    function resetRoastStreak() {
+      failStreak = 0;
+    }
+
+    const term = document.getElementById("terminal");
+    const input = document.getElementById("cmd-input");
+    const promptLabel = document.getElementById("prompt-label");
+    const lvlNum = document.getElementById("lvl-num");
+    const xpNum = document.getElementById("xp-num");
+    const timerNum = document.getElementById("timer-num");
+    const mTitle = document.getElementById("m-title");
+    const mDesc = document.getElementById("m-desc");
+
+    setInterval(() => {
+      if (!sprintMode) {
+        state.elapsedSec++;
+        timerNum.textContent = `${state.elapsedSec}s`;
+      }
+    }, 1000);
+
+    function clone(obj) { return JSON.parse(JSON.stringify(obj)); }
+    function getPathString() { return cwd.length === 0 ? "~" : "~/" + cwd.join("/"); }
+    function updatePrompt() {
+      promptLabel.innerHTML = `<span class="prompt-user">${BRAND_USER}@${HOST}</span>:<span class="prompt-path">${getPathString()}</span>$`;
+    }
+    function print(text, cls = "") {
+      const div = document.createElement("div");
+      div.className = `line ${cls}`;
+      div.textContent = text;
+      term.appendChild(div);
+      term.scrollTop = term.scrollHeight;
+    }
+    function unlockCmd(cmd) {
+      if (manPages[cmd] && !state.unlocked.includes(cmd)) {
+        state.unlocked.push(cmd);
+        saveState();
+      }
+    }
+
+    function getDir(pathArr = cwd) {
+      let node = currentFs;
+      for (const part of pathArr) {
+        if (node && typeof node === "object" && part in node) node = node[part];
+        else return null;
+      }
+      return node;
+    }
+
+    function resolveFileParent(filePath) {
+      const segs = filePath.split("/").filter(Boolean);
+      const name = segs.pop();
+      let path = filePath.startsWith("/") ? [] : [...cwd];
+      for (const s of segs) {
+        if (s === "..") path.pop();
+        else if (s !== ".") path.push(s);
+      }
+      return { parent: getDir(path), name };
+    }
+
+    function findFiles(node, pattern, prefix = "", results = []) {
+      for (const [k, v] of Object.entries(node)) {
+        const full = prefix ? `${prefix}/${k}` : k;
+        if (k.toLowerCase().includes(pattern.toLowerCase())) results.push(full);
+        if (typeof v === "object") findFiles(v, pattern, full, results);
+      }
+      return results;
+    }
+
+    function loadLevel(idx, announce = true) {
+      state.level = Math.min(idx, levels.length - 1);
+      cwd = [];
+      currentFs = clone(levels[state.level].fs);
+      execFlags = { ...(levels[state.level].exec || {}) };
+      lvlNum.textContent = state.level + 1;
+      xpNum.textContent = state.xp;
+      mTitle.textContent = levels[state.level].title + ":";
+      mDesc.textContent = levels[state.level].desc;
+      updatePrompt();
+      saveState();
+      if (announce) {
+        print(`--- ${levels[state.level].title} ---`, "out-gold");
+        print(levels[state.level].desc, "out-muted");
+      }
+    }
+
+    function completeLevel() {
+      resetRoastStreak();
+      const lvl = levels[state.level];
+      state.xp += lvl.xp;
+      xpNum.textContent = state.xp;
+      beep(880, 0.09, "triangle", 0.08);
+      setTimeout(() => beep(1174, 0.14, "triangle", 0.08), 80);
+      print(`\n✔ MISSION COMPLETE! +${lvl.xp} XP`, "out-green");
+
+      if (state.level < levels.length - 1) {
+        saveState();
+        setTimeout(() => { print("", ""); loadLevel(state.level + 1); }, 850);
+      } else {
+        state.completedAll = true;
+        saveState();
+        print(`\n🏆 ALL 7 MISSIONS CLEARED! Total XP: ${state.xp} | Time: ${state.elapsedSec}s`, "out-gold");
+        print("Tap 'Flex' in the top bar to download your shareable card!", "out-blue");
+      }
+    }
+
+    function execSingle(rawCmd, stdin = null) {
+      const parts = rawCmd.trim().split(/\s+/).filter(Boolean);
+      if (!parts.length) return { out: "", cls: "" };
+      const cmd = parts[0];
+      const args = parts.slice(1);
+      const dir = getDir();
+      unlockCmd(cmd);
+
+      if (cmd.startsWith("./")) {
+        const script = cmd.slice(2);
+        if (typeof dir[script] === "string") {
+          if (execFlags[script]) {
+            const out = "Unlocking vault...\n" + levels[state.level].flag;
+            return { out, cls: "out-green", flagHit: true };
+          }
+          return { out: `bash: ./${script}: Permission denied (hint: chmod +x ${script})`, cls: "out-red" };
+        }
+        return { out: `bash: ./${script}: No such file`, cls: "out-red" };
+      }
+
+      switch (cmd) {
+        case "help":
+          return { out: "Commands: ls, ls -a, ls -la, pwd, cd, cat, grep, egrep, find, head, tail, wc -l, mkdir, touch, cp, mv, rm, chmod +x, ./run, whoami, history, man <cmd>, clear | Pipes supported!", cls: "out-muted" };
+        case "clear":
+          term.innerHTML = "";
+          return { out: "", cls: "" };
+        case "whoami":
+          return { out: `${BRAND_USER} (꧁༒Carl༒꧂)`, cls: "" };
+        case "history":
+          return { out: cmdHistory.map((c, i) => `${i + 1}  ${c}`).join("\n"), cls: "out-muted" };
+        case "man":
+          return { out: args[0] && manPages[args[0]] ? manPages[args[0]] : "Usage: man <command> (e.g. man egrep)", cls: "out-blue" };
+        case "pwd":
+          return { out: `/home/${BRAND_USER}${cwd.length ? "/" + cwd.join("/") : ""}`, cls: "" };
+        case "ls": {
+          const flags = args.join("");
+          const showAll = flags.includes("a");
+          const longFmt = flags.includes("l");
+          const keys = Object.keys(dir).filter(k => showAll || !k.startsWith("."));
+          if (!keys.length) return { out: "(empty)", cls: "out-muted" };
+          if (longFmt) {
+            return {
+              out: keys.map(k => {
+                const isDir = typeof dir[k] === "object";
+                const perm = isDir ? "drwxr-xr-x" : (execFlags[k] ? "-rwxr-xr-x" : "-rw-r--r--");
+                return `${perm}  ${BRAND_USER}  ${k}${isDir ? "/" : ""}`;
+              }).join("\n"),
+              cls: ""
+            };
+          }
+          return { out: keys.map(k => (typeof dir[k] === "object" ? k + "/" : k)).join("  "), cls: "" };
+        }
+        case "cd": {
+          const target = args[0];
+          if (!target || target === "~") cwd = [];
+          else if (target === "..") cwd.pop();
+          else {
+            const segments = target.split("/").filter(Boolean);
+            let testPath = [...cwd];
+            let ok = true;
+            for (const s of segments) {
+              if (s === "..") testPath.pop();
+              else {
+                const node = getDir(testPath);
+                if (node && node[s] && typeof node[s] === "object") testPath.push(s);
+                else { ok = false; break; }
+              }
+            }
+            if (ok) cwd = testPath;
+            else return { out: `cd: ${target}: No such directory`, cls: "out-red" };
+          }
+          updatePrompt();
+          return { out: "", cls: "" };
+        }
+        case "cat": {
+          if (!args[0]) return { out: stdin || "Usage: cat <file>", cls: stdin ? "" : "out-red" };
+          const { parent, name } = resolveFileParent(args[0]);
+          if (parent && typeof parent[name] === "string") {
+            return { out: parent[name], cls: "", flagHit: parent[name].includes(levels[state.level].flag) };
+          }
+          return { out: `cat: ${args[0]}: No such file`, cls: "out-red" };
+        }
+        case "head": {
+          const src = stdin !== null ? stdin : (args[0] && dir[args[0]]);
+          if (typeof src === "string") return { out: src.split("\n").slice(0, 5).join("\n"), cls: "" };
+          return { out: "Usage: head <file>", cls: "out-red" };
+        }
+        case "tail": {
+          const src = stdin !== null ? stdin : (args[0] && dir[args[0]]);
+          if (typeof src === "string") return { out: src.split("\n").slice(-5).join("\n"), cls: "" };
+          return { out: "Usage: tail <file>", cls: "out-red" };
+        }
+        case "wc": {
+          const src = stdin !== null ? stdin : (args[args.length - 1] && dir[args[args.length - 1]]);
+          if (typeof src === "string") {
+            const count = src ? src.split("\n").length : 0;
+            return { out: String(count), cls: "out-green" };
+          }
+          return { out: "Usage: wc -l <file>", cls: "out-red" };
+        }
+        case "grep":
+        case "egrep": {
+          const pattern = args[0];
+          const src = stdin !== null ? stdin : (args[1] && dir[args[1]]);
+          if (!pattern || typeof src !== "string") return { out: `Usage: ${cmd} <pattern> <file>`, cls: "out-red" };
+          let re;
+          try { re = new RegExp(pattern.replace(/['"]/g, ""), "i"); } catch { re = null; }
+          const hits = src.split("\n").filter(l => (re ? re.test(l) : l.includes(pattern)));
+          const out = hits.join("\n");
+          return { out: out || `No matches for '${pattern}'`, cls: hits.length ? "out-green" : "out-muted", flagHit: out.includes(levels[state.level].flag) };
+        }
+        case "find": {
+          if (!args[0]) return { out: "Usage: find <name>", cls: "out-red" };
+          const hits = findFiles(currentFs, args[0]);
+          return { out: hits.length ? hits.join("\n") : `No files matching '${args[0]}'`, cls: hits.length ? "out-blue" : "out-muted" };
+        }
+        case "mkdir":
+          if (!args[0]) return { out: "Usage: mkdir <dir>", cls: "out-red" };
+          if (dir[args[0]]) return { out: `mkdir: ${args[0]}: File exists`, cls: "out-red" };
+          dir[args[0]] = {};
+          return { out: `Created directory '${args[0]}'`, cls: "out-green" };
+        case "touch":
+          if (!args[0]) return { out: "Usage: touch <file>", cls: "out-red" };
+          if (!(args[0] in dir)) dir[args[0]] = "";
+          return { out: `Created file '${args[0]}'`, cls: "out-green" };
+        case "cp": {
+          if (!args[0] || !args[1]) return { out: "Usage: cp <src> <dest>", cls: "out-red" };
+          const s = resolveFileParent(args[0]);
+          const d = resolveFileParent(args[1]);
+          if (s.parent && typeof s.parent[s.name] === "string" && d.parent) {
+            d.parent[d.name] = s.parent[s.name];
+            return { out: `Copied ${args[0]} -> ${args[1]}`, cls: "out-green" };
+          }
+          return { out: `cp: cannot copy ${args[0]}`, cls: "out-red" };
+        }
+        case "mv": {
+          if (!args[0] || !args[1]) return { out: "Usage: mv <src> <dest>", cls: "out-red" };
+          const s = resolveFileParent(args[0]);
+          const d = resolveFileParent(args[1]);
+          if (s.parent && s.name in s.parent && d.parent) {
+            d.parent[d.name] = s.parent[s.name];
+            delete s.parent[s.name];
+            return { out: `Moved ${args[0]} -> ${args[1]}`, cls: "out-green" };
+          }
+          return { out: `mv: cannot move ${args[0]}`, cls: "out-red" };
+        }
+        case "rm": {
+          if (!args[0]) return { out: "Usage: rm <file>", cls: "out-red" };
+          const target = resolveFileParent(args[0]);
+          if (target.parent && typeof target.parent[target.name] === "string") {
+            delete target.parent[target.name];
+            return { out: `Removed ${args[0]}`, cls: "out-muted" };
+          }
+          return { out: `rm: ${args[0]}: No such file`, cls: "out-red" };
+        }
+        case "chmod":
+          if (args[0] === "+x" && args[1] && typeof dir[args[1]] === "string") {
+            execFlags[args[1]] = true;
+            return { out: `Permissions updated: ${args[1]} is now executable (+x)`, cls: "out-green" };
+          }
+          return { out: "Usage: chmod +x <file>", cls: "out-red" };
+        default:
+          return { out: `${cmd}: command not found. Type 'help'.`, cls: "out-red" };
+      }
+    }
+
+    function runCommand(raw) {
+      const cmdLine = raw.trim();
+      if (!cmdLine) return;
+      cmdHistory.push(cmdLine);
+      beep(560, 0.03, "square", 0.03);
+
+      // Handle Sprint Mode
+      if (sprintMode) {
+        print(`> ${cmdLine}`, "out-muted");
+        const cur = sprintBank[sprintIdx % sprintBank.length];
+        if (cur.a.some(ans => ans.toLowerCase() === cmdLine.toLowerCase())) {
+          resetRoastStreak();
+          sprintScore++;
+          state.xp += 25;
+          xpNum.textContent = state.xp;
+          beep(920, 0.08, "triangle", 0.07);
+          print(`✔ Correct! +25 XP (Score: ${sprintScore})`, "out-green");
+          sprintIdx++;
+          print(`Q: ${sprintBank[sprintIdx % sprintBank.length].q}`, "out-gold");
+        } else {
+          beep(220, 0.08, "sawtooth", 0.05);
+          print(`✘ Try again! (${cur.q})`, "out-red");
+          const roast = pickRoast("sprintFail");
+          if (roast) print(roast, "out-gold");
+        }
+        return;
+      }
+
+      const echo = document.createElement("div");
+      echo.className = "line";
+      echo.innerHTML = `<span class="prompt-user">${BRAND_USER}@${HOST}</span>:<span class="prompt-path">${getPathString()}</span>$ ${cmdLine}`;
+      term.appendChild(echo);
+
+      // Pipe support
+      const stages = cmdLine.split("|").map(s => s.trim()).filter(Boolean);
+      let carry = null;
+      let lastRes = { out: "", cls: "" };
+      for (const st of stages) {
+        lastRes = execSingle(st, carry);
+        carry = lastRes.out;
+      }
+
+      if (lastRes.out) print(lastRes.out, lastRes.cls);
+
+      // Context-aware Roasts on errors & misses
+      if (lastRes.cls === "out-red") {
+        beep(200, 0.07, "sawtooth", 0.05);
+        let cat = "generic";
+        if (lastRes.out.includes("Permission denied")) cat = "permDenied";
+        else if (lastRes.out.includes("No such directory")) cat = "noDir";
+        else if (lastRes.out.includes("No such file")) cat = "notFound";
+        const roast = pickRoast(cat);
+        if (roast) print(roast, "out-gold");
+      } else if (lastRes.out && lastRes.out.startsWith("No matches")) {
+        const roast = pickRoast("grepMiss");
+        if (roast) print(roast, "out-gold");
+      } else if (levels[state.level].isPipeBoss && stages.length < 2 && lastRes.out) {
+        const roast = pickRoast("pipeMiss");
+        if (roast) print(roast, "out-gold");
+      }
+
+      const lvl = levels[state.level];
+      const fileOpsOk = !lvl.requireCheck || lvl.requireCheck(currentFs);
+      const bossPipeOk = lvl.isPipeBoss && stages.length >= 2 && lastRes.out.trim() === lvl.flag;
+      const normalFlagOk = !lvl.isPipeBoss && (lastRes.flagHit || (lastRes.out && lastRes.out.includes(lvl.flag)));
+
+      if ((normalFlagOk && fileOpsOk) || bossPipeOk) {
+        completeLevel();
+      }
+      term.scrollTop = term.scrollHeight;
+    }
+
+    // Roast Mode Toggle
+    const roastBtn = document.getElementById("roast-btn");
+    roastBtn.addEventListener("click", () => {
+      if (roastMode === "savage") {
+        roastMode = "friendly";
+        roastBtn.textContent = "😅 Roast: MILD";
+        roastBtn.setAttribute("aria-pressed", "true");
+      } else if (roastMode === "friendly") {
+        roastMode = "off";
+        roastBtn.textContent = "🙂 Roast: OFF";
+        roastBtn.setAttribute("aria-pressed", "false");
+      } else {
+        roastMode = "savage";
+        roastBtn.textContent = "😂 Roast: ON";
+        roastBtn.setAttribute("aria-pressed", "true");
+      }
+      beep(620, 0.04, "sine", 0.04);
+    });
+
+    // Sprint Mode Toggle
+    document.getElementById("sprint-btn").addEventListener("click", () => {
+      if (sprintMode) {
+        clearInterval(sprintInterval);
+        sprintMode = false;
+        print("Sprint mode exited.", "out-muted");
+        timerNum.textContent = `${state.elapsedSec}s`;
+        return;
+      }
+      sprintMode = true;
+      sprintIdx = 0;
+      sprintScore = 0;
+      sprintLeft = 30;
+      print("\n⚡ 30-SECOND EXAM TRAP SPRINT STARTED!", "out-gold");
+      print(`Q: ${sprintBank[0].q}`, "out-gold");
+      sprintInterval = setInterval(() => {
+        sprintLeft--;
+        timerNum.textContent = `${sprintLeft}s`;
+        if (sprintLeft <= 0) {
+          clearInterval(sprintInterval);
+          sprintMode = false;
+          if (sprintScore > state.bestSprint) state.bestSprint = sprintScore;
+          saveState();
+          print(`\n⏱ TIME UP! Sprint Score: ${sprintScore} (Best: ${state.bestSprint})`, "out-green");
+          timerNum.textContent = `${state.elapsedSec}s`;
+        }
+      }, 1000);
+    });
+
+    // Modals & Controls
+    function openModal(id) { document.getElementById(id).classList.add("open"); }
+    document.querySelectorAll(".modal-close").forEach(btn => {
+      btn.addEventListener("click", () => document.getElementById(btn.dataset.close).classList.remove("open"));
+    });
+
+    document.getElementById("manual-btn").addEventListener("click", () => {
+      const list = document.getElementById("manual-list");
+      list.innerHTML = Object.entries(manPages).map(([k, v]) => {
+        const ok = state.unlocked.includes(k);
+        return `<div class="manual-item ${ok ? "" : "locked"}"><strong>${ok ? k : "???"}</strong> — ${ok ? v : "Use this command in the terminal to unlock."}</div>`;
+      }).join("");
+      openModal("manual-modal");
+    });
+
+    function drawFlexCard() {
+      const c = document.getElementById("flex-canvas");
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#0b0c0e";
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      ctx.strokeStyle = "#f5c542";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(18, 18, c.width - 36, c.height - 36);
+
+      ctx.fillStyle = "#f5c542";
+      ctx.font = "bold 28px monospace";
+      ctx.fillText(">_ POCKET TERMINAL v3.0", 42, 74);
+
+      ctx.fillStyle = "#8b92a1";
+      ctx.font = "18px monospace";
+      ctx.fillText("Created by ꧁༒Carl༒꧂", 42, 108);
+
+      const badge = state.hintsUsed === 0 ? "ZERO-HINT SNIPER" : (state.completedAll ? "PIPE MASTER" : "TERMINAL APPRENTICE");
+      ctx.fillStyle = "#4ade80";
+      ctx.font = "bold 22px monospace";
+      ctx.fillText(`XP: ${state.xp}   |   LEVEL: ${state.level + 1}/7`, 42, 175);
+
+      ctx.fillStyle = "#e6e8ec";
+      ctx.font = "18px monospace";
+      ctx.fillText(`TIME: ${state.elapsedSec}s   |   BEST SPRINT: ${state.bestSprint}`, 42, 215);
+      ctx.fillText(`COMMANDS MASTERED: ${state.unlocked.length}/${Object.keys(manPages).length}`, 42, 250);
+
+      ctx.fillStyle = "#f5c542";
+      ctx.font = "bold 20px monospace";
+      ctx.fillText(`BADGE: ★ ${badge} ★`, 42, 305);
+    }
+
+    document.getElementById("share-btn").addEventListener("click", () => {
+      drawFlexCard();
+      openModal("flex-modal");
+    });
+
+    document.getElementById("dl-flex-btn").addEventListener("click", () => {
+      const link = document.createElement("a");
+      link.download = "pocket-terminal-flex.png";
+      link.href = document.getElementById("flex-canvas").toDataURL("image/png");
+      link.click();
+    });
+
+    document.getElementById("reset-save-btn").addEventListener("click", () => {
+      localStorage.removeItem(SAVE_KEY);
+      location.reload();
+    });
+
+    const codeIO = document.getElementById("challenge-code-io");
+    document.getElementById("code-btn").addEventListener("click", () => openModal("code-modal"));
+    document.getElementById("export-code-btn").addEventListener("click", () => {
+      const payload = { title: levels[state.level].title, desc: levels[state.level].desc, hint: levels[state.level].hint, flag: levels[state.level].flag, xp: 100, fs: levels[state.level].fs };
+      codeIO.value = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+    });
+    document.getElementById("import-code-btn").addEventListener("click", () => {
+      try {
+        const obj = JSON.parse(decodeURIComponent(escape(atob(codeIO.value.trim()))));
+        if (obj && obj.title && obj.flag && obj.fs) {
+          levels.push(obj);
+          loadLevel(levels.length - 1);
+          document.getElementById("code-modal").classList.remove("open");
+          print("Custom challenge loaded!", "out-green");
+        }
+      } catch {
+        print("Invalid challenge code.", "out-red");
+      }
+    });
+
+    // Background Music Toggle
+    const bgm = document.getElementById("bgm");
+    const bgmBtn = document.getElementById("bgm-btn");
+    bgm.volume = 0.2;
+    let bgmEnabled = false;
+    let userMuted = false;
+
+    bgmBtn.addEventListener("click", async () => {
+      if (!bgmEnabled) {
+        try {
+          await bgm.play();
+          bgmEnabled = true; userMuted = false;
+          bgmBtn.textContent = "♪ON";
+          bgmBtn.setAttribute("aria-pressed", "true");
+        } catch {
+          print("Put your track at assets/bgm.mp3 to enable background music.", "out-muted");
+        }
+      } else {
+        bgm.pause();
+        bgmEnabled = false; userMuted = true;
+        bgmBtn.textContent = "♪";
+        bgmBtn.setAttribute("aria-pressed", "false");
+      }
+    });
+
+    let triedAutoStart = false;
+    document.getElementById("input-row").addEventListener("submit", () => {
+      if (!triedAutoStart && !bgmEnabled && !userMuted) {
+        triedAutoStart = true;
+        bgm.play().then(() => { bgmEnabled = true; bgmBtn.textContent = "♪ON"; }).catch(() => {});
+      }
+    }, { capture: true });
+
+    document.getElementById("input-row").addEventListener("submit", (e) => {
+      e.preventDefault();
+      runCommand(input.value);
+      input.value = "";
+      input.focus();
+    });
+
+    document.querySelectorAll(".qbtn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        beep(440, 0.02, "sine", 0.03);
+        const val = btn.dataset.cmd;
+        if (val.endsWith(" ") || val === "./" || val === " | ") {
+          input.value += val;
+          input.focus();
+        } else {
+          runCommand(val);
+        }
+      });
+    });
+
+    document.getElementById("hint-btn").addEventListener("click", () => {
+      state.hintsUsed++;
+      saveState();
+      print(`Hint: ${levels[state.level].hint}`, "out-gold");
+    });
+
+    document.getElementById("skip-rotate-btn").addEventListener("click", () => {
+      document.body.classList.add("allow-portrait");
+    });
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
+
+    print("Pocket Terminal v3.0 — ꧁༒Carl༒꧂ (Complete Offline Edition)", "out-gold");
+    print("Use 'help', 'man <cmd>', 'Manual', '⚡Sprint', 'Flex', or '😂 Roast'.\n", "out-muted");
+    loadLevel(state.level);
+  </script>
+</body>
+</html>
